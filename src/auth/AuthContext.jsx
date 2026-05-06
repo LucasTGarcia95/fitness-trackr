@@ -1,31 +1,73 @@
 /**
- * AuthContext manages the user's authentication state by storing a token,
- * It provides functions for the user to register, log in, and log out,
- * all of which update the token in state.
+ * AuthContext manages authentication state:
+ * - Stores token and user info
+ * - Persists token across refreshes
+ * - Provides register, login, logout
  */
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
-// import.meta.env allows us to access environment variables,
-// which are defined in a file named .env
 const API = import.meta.env.VITE_API;
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState();
+  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(null);
 
+  useEffect(() => {
+    const saved = sessionStorage.getItem("token");
+    if (saved) {
+      setToken(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    async function fetchUser() {
+      if (!token) {
+        setUser(null);
+        return;
+      }
+
+      try {
+        const response = await fetch(API + "/users/me", {
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          setUser(result);
+        } else {
+          setUser(null);
+        }
+      } catch {
+        setUser(null);
+      }
+    }
+
+    fetchUser();
+  }, [token]);
+
+  // Register new user
   const register = async (credentials) => {
     const response = await fetch(API + "/users/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(credentials),
     });
+
     const result = await response.json();
+
     if (!response.ok) {
       throw Error(result.message);
     }
+
     setToken(result.token);
+    sessionStorage.setItem("token", result.token);
   };
 
   const login = async (credentials) => {
@@ -34,16 +76,25 @@ export function AuthProvider({ children }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(credentials),
     });
+
     const result = await response.json();
+
     if (!response.ok) {
       throw Error(result.message);
     }
+
     setToken(result.token);
+    sessionStorage.setItem("token", result.token);
   };
 
-  const logout = () => setToken(null);
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    sessionStorage.removeItem("token");
+  };
 
-  const value = { token, register, login, logout };
+  const value = { token, user, register, login, logout };
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

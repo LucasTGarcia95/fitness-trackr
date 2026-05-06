@@ -1,9 +1,19 @@
-export default function ActivityList({ activities }) {
+export default function ActivityList({ activities, user, error, onDelete }) {
   return (
-    <ul>
-      {activities.map((activity) => (
-        <li key={activity.id}>{activity.name}</li>
-      ))}
-    </ul>
+    <div>
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      <ul>
+        {activities.map((activity) => (
+          <li key={activity.id}>
+            {activity.name}
+
+            {user && (
+              <button onClick={() => onDelete(activity.id)}>Delete</button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
